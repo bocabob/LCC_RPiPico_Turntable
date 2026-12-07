@@ -152,7 +152,12 @@ void Callbacks_on_consumed_event_identified(openlcb_node_t *openlcb_node, uint16
 
   if (index == 0xFFFF) {
 #ifdef OPENLCB_COMPILE_DCC_DETECTOR
-    _handle_railcom_event(*event_id);
+    // A Producer Identified reply says whether the event is the detector's current
+    // state: only Valid means it happened. Invalid (e.g. the entry of a locomotive that
+    // is not in the block) and Unknown carry no news for the display.
+    if (status == EVENT_STATUS_SET) {
+      _handle_railcom_event(*event_id);
+    }
 #endif
     return;
 
