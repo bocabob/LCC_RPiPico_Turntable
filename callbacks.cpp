@@ -50,6 +50,7 @@
 #include "src/openlcb/openlcb_buffer_store.h"
 #include "src/drivers/canbus/can_buffer_store.h"
 #include "src/openlcb/openlcb_application_dcc_detector.h"
+#include "src/utilities/mustangpeak_endian_helper.h"
 
 extern void drawFastClock(int hour, int minute);
 extern void TurntableCallback(uint16_t callin);
@@ -79,14 +80,32 @@ static void _handle_railcom_event(event_id_t event_id) {
 
     // i=0 is the bridge track; i=1..TrackCount are the spur tracks.
     for (int i = 0; i <= ConfigMemHelper_config_data.attributes.TrackCount; i++) {
-        event_id_t base = ConfigMemHelper_config_data.attributes.tracks[i].RailCom;
+        // Config memory keeps event IDs in network (big-endian) byte order, as the
+        // range registration in _register_consumers() does: swap before comparing.
+        event_id_t base = swap_endian64(ConfigMemHelper_config_data.attributes.tracks[i].RailCom);
         if (base == 0) continue;
         if (OpenLcbApplicationDccDetector_extract_detector_id(base) != detector_id) continue;
 
-        _RailCom[i].occupied     = !OpenLcbApplicationDccDetector_is_track_empty(event_id);
-        _RailCom[i].direction    = OpenLcbApplicationDccDetector_extract_direction(event_id);
-        _RailCom[i].address_type = OpenLcbApplicationDccDetector_extract_address_type(event_id);
-        _RailCom[i].dcc_address  = OpenLcbApplicationDccDetector_extract_dcc_address(event_id);
+        dcc_detector_direction_enum direction       = OpenLcbApplicationDccDetector_extract_direction(event_id);
+        dcc_detector_address_type_enum address_type = OpenLcbApplicationDccDetector_extract_address_type(event_id);
+        uint16_t dcc_address                         = OpenLcbApplicationDccDetector_extract_dcc_address(event_id);
+
+        if (direction == dcc_detector_unoccupied) {
+            // Status 00 is an exit: the track-empty event, or one locomotive leaving the
+            // block. A detector need not send track-empty at all (the command station's
+            // does not), so the locomotive shown here is cleared by its own exit. Another
+            // locomotive's exit leaves the one shown in place.
+            bool shown = _RailCom[i].occupied && _RailCom[i].dcc_address == dcc_address &&
+                         _RailCom[i].address_type == address_type;
+            if (!shown && !OpenLcbApplicationDccDetector_is_track_empty(event_id)) break;
+            _RailCom[i].occupied = false;
+        } else {
+            // 01 West / 10 East / 11 unknown direction: this locomotive is in the block.
+            _RailCom[i].occupied     = true;
+            _RailCom[i].direction    = direction;
+            _RailCom[i].address_type = address_type;
+            _RailCom[i].dcc_address  = dcc_address;
+        }
         _RailCom[i].dirty        = true;
         _railcom_dirty           = true;
         break;

@@ -369,14 +369,21 @@ void _register_consumers(void) {
   index++;
 
 
+  // A DCC detector's events are <detector ID>.<2-bit status><14-bit address>: 64k events
+  // per detector (DCC Detector Working Note). Each RailCom range below is that whole block,
+  // whatever the last two bytes of the configured event are, the same detector ID that
+  // _handle_railcom_event() in callbacks.cpp matches on. A 32k range would miss the East
+  // (10) and unknown-direction entry (11) events.
+#define RAILCOM_DETECTOR_BLOCK_MASK 0xFFFFFFFFFFFF0000ULL
+
   // Register the bridge track (track 0) RailCom detector event range if configured.
   // Track 0 has no LCC command events (homing is handled by the Rehome consumer above),
   // but it may have a DCC detector on the bridge itself.
 #ifdef OPENLCB_COMPILE_DCC_DETECTOR
   if (ConfigMemHelper_config_data.attributes.tracks[0].RailCom != 0) {
     OpenLcbApplication_register_consumer_range(OpenLcbUserConfig_node_id,
-        swap_endian64(ConfigMemHelper_config_data.attributes.tracks[0].RailCom),
-        EVENT_RANGE_COUNT_32768);
+        swap_endian64(ConfigMemHelper_config_data.attributes.tracks[0].RailCom) & RAILCOM_DETECTOR_BLOCK_MASK,
+        EVENT_RANGE_COUNT_65536);
   }
 #endif
 
@@ -392,7 +399,7 @@ void _register_consumers(void) {
     OpenLcbApplication_register_consumer_eventid(OpenLcbUserConfig_node_id, swap_endian64(ConfigMemHelper_config_data.attributes.tracks[i].Occupancy), ConfigMemHelper_config_data.consumer_status[index + slot*3 + 2]);
     // need to check if the RailCom event ID is non-zero before registering it, since it is optional and may not be set for all tracks.  If it is zero then skip registration since zero is not a valid event ID and the OpenLCB stack will reject attempts to register it, which causes the rest of the registration calls to be ignored and the expected consumer events will not be registered.
     if (ConfigMemHelper_config_data.attributes.tracks[i].RailCom != 0) {
-      OpenLcbApplication_register_consumer_range(OpenLcbUserConfig_node_id, swap_endian64(ConfigMemHelper_config_data.attributes.tracks[i].RailCom), EVENT_RANGE_COUNT_32768);  // register the RailCom event ID as a consumer range to allow for future expansion with additional RailCom-related events if needed without requiring a firmware update to add new consumer event ID registration calls
+      OpenLcbApplication_register_consumer_range(OpenLcbUserConfig_node_id, swap_endian64(ConfigMemHelper_config_data.attributes.tracks[i].RailCom) & RAILCOM_DETECTOR_BLOCK_MASK, EVENT_RANGE_COUNT_65536);  // register the RailCom event ID as a consumer range to allow for future expansion with additional RailCom-related events if needed without requiring a firmware update to add new consumer event ID registration calls
       //extern bool OpenLcbApplication_register_consumer_range(openlcb_node_t *openlcb_node, event_id_t event_id_base, event_range_count_enum range_size);
     }
   }
