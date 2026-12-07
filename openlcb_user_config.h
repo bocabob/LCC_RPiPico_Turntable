@@ -19,6 +19,13 @@
 #define OPENLCB_COMPILE_DCC_DETECTOR
 
 // =============================================================================
+// Transport -- since the 2026-12-07 re-vendor (upstream 76957356) the library
+// asks for one explicitly
+// =============================================================================
+
+#define OPENLCB_COMPILE_CAN
+
+// =============================================================================
 // Core Message Buffer Pool
 // =============================================================================
 // The library uses a pool of message buffers of different sizes.  Tune these

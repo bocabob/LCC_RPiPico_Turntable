@@ -179,8 +179,8 @@ Install the following via **Arduino Library Manager** or manually:
 | `my_bb_captouch` | `src/application_drivers/my_bb_captouch.cpp/.h` | Modified `bb_captouch` — configurable Wire instance, RP2040-compatible |
 
 The OpenLCB stack (`src/openlcb/`, `src/drivers/canbus/`) is vendored as the
-MustangPeak OpenLcbCLib — see it as a fixed external dependency (Node Standard §10);
-do not modify files under `src/`.
+MustangPeak OpenLcbCLib, upstream `76957356` (taken 2026-12-07) — see it as a fixed external
+dependency (Node Standard §10); do not modify files under `src/`.
 
 > **Board package:** Use [Earle Philhower's RP2040 package](https://github.com/earlephilhower/arduino-pico#installation) — **not** the Mbed package.
 > Board target: `rp2040:rp2040:rpipico2`
