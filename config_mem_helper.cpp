@@ -11,6 +11,7 @@
 #include "Arduino.h"
 #include <LibPrintf.h>
 #include "config_mem_helper.h"
+#include "node_watchdog.h"
 #include "openlcb_user_config.h"
 #include "src/openlcb/openlcb_application.h"
 #include "src/pico/rpi_pico_drivers.h"
@@ -211,6 +212,7 @@ uint16_t ConfigMemHelper_config_mem_write(openlcb_node_t *openlcb_node, uint32_t
   if (_direct_access) {  
 
     delay(10);
+    NodeWatchdog_feed();   // the wipes are 511 of these, over 10 s: longer than the watchdog's 3 s
     bytes_written = RPiPicoDrivers_config_mem_write(openlcb_node, address, count, buffer);
     // RPiPicoDrivers_config_mem_read(openlcb_node, address, count, buffer);
     delay(10);
@@ -249,6 +251,7 @@ uint16_t ConfigMemHelper_config_mem_read(openlcb_node_t *openlcb_node, uint32_t 
   if (_direct_access) {
 
     delay(10);
+    NodeWatchdog_feed();   // as the writes above
 
     return RPiPicoDrivers_config_mem_read(openlcb_node, address, count, buffer);
 

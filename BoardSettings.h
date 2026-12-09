@@ -169,6 +169,12 @@
 //  The LED will alternative on/off for these durations.
 #define FREQUENCY 100
 
+// The hardware watchdog (node_watchdog.h): the board resets this long after either core's loop was
+// last seen running. 0 turns it off; otherwise 1500-8000 ms. 3 s, as the CommandStation and the Booster
+// (the user, 2026-12-08: armed on Turntable too; a reset during a move stops the bridge, and the boot
+// re-homes it).
+#define NODE_WATCHDOG_TIMEOUT_MS 3000
+
 // Define current version of EEPROM configuration
 #define EEPROM_VERSION 8
 
