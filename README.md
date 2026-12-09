@@ -65,7 +65,15 @@ risk.
   provisioned via the serial `N`/`Y` command pair (§7.1 of the Node Standard)
 - **Factory reset gesture** — hold Blue+Gold for 2s at boot to wipe config to CDI
   defaults without a serial connection (§7.2)
-- **OTA firmware update** via LCC datagram/stream protocol (PicoOTA + LittleFS)
+- **Firmware upgrade over LCC** (JMRI's "Download Firmware"). The new image is checked
+  before anything is flashed: this product, this board and breakout, a `.bin`, every byte in its
+  place (Node Standard §10.1). The turntable takes no new command while it arrives. See
+  [Firmware Upgrade](#firmware-upgrade) below.
+- **Hardware watchdog** over both cores: a hung `loop()` or `loop1()` resets the board
+  within 3 s, and the next boot says which loop stopped (§8.1). A reset during a move stops the
+  bridge where it is, and the boot homes it again.
+- **Settings kept across appended settings**: a version that only adds settings at the end
+  of the CDI keeps the configuration (§7.1)
 - **Serial CLI** for NVM management and diagnostic logging
 - **Dual-core operation** — Core 0 handles LCC/CAN/display/touch; Core 1 drives the
   stepper in real time
@@ -179,8 +187,12 @@ Install the following via **Arduino Library Manager** or manually:
 | `my_bb_captouch` | `src/application_drivers/my_bb_captouch.cpp/.h` | Modified `bb_captouch` — configurable Wire instance, RP2040-compatible |
 
 The OpenLCB stack (`src/openlcb/`, `src/drivers/canbus/`) is vendored as the
-MustangPeak OpenLcbCLib, upstream `76957356` (taken 2026-12-07) — see it as a fixed external
-dependency (Node Standard §10); do not modify files under `src/`.
+MustangPeak OpenLcbCLib, upstream `76957356` (taken 2026-12-07). Don't change it to suit this
+node: do that in `callbacks.cpp` or the node's own code (Node Standard §10). The one exception
+is a genuine error in the library. Its fix is kept minimal, marked in the code with a dated
+comment, listed in an `upstream_fixes/README.md` ledger and sent upstream as a suggested fix.
+This node has none yet. `src/pico/` (the CAN driver there follows §10.2) and
+`src/application_drivers/` (above) are this node's own code, not the library's.
 
 > **Board package:** Use [Earle Philhower's RP2040 package](https://github.com/earlephilhower/arduino-pico#installation) — **not** the Mbed package.
 > Board target: `rp2040:rp2040:rpipico2`
@@ -191,14 +203,57 @@ dependency (Node Standard §10); do not modify files under `src/`.
 
 See [`sketch.yaml`](sketch.yaml) for the full settings arduino-cli uses. The Arduino IDE doesn't read that file, so set Flash Size and Optimize under **Tools** there:
 
-- Flash: 4 MB — 2 MB filesystem space for firmware updates
+- Flash Size: **4MB (Sketch: 2MB, FS: 2MB)**. Firmware upgrade over LCC stages the new image in
+  that 2 MB filesystem; a build without it stops with an `#error` (§10.1)
 - Optimization: `Small`
 - C++ standard: `gnu++17`
+
+The SNIP software version is `"<standard revision>.<patch>"` (§7.3), now **33.1**: Node
+Standard Rev 33 (`StandardVersion.h`), patch 1 (`NODE_SOFTWARE_VERSION_STR` in
+`openlcb_user_config.h`). `CDI.xml`'s `<softwareVersion>` must say the same.
 
 When switching the SPI-combo's display driver between `DISPLAY_DRIVER_RA8876_TFTESPI`
 and `DISPLAY_DRIVER_RA8876_NATIVE`, also check `TFT_eSPI_RA8876/User_Setup_LCC_Active.h`
 in the library folder matches — Arduino IDE compiles library sources independently of
 the sketch directory, so the library needs its own selector file.
+
+---
+
+## Firmware Upgrade
+
+The node takes a new firmware image over LCC, through JMRI's OpenLCB "Download Firmware" tool
+(Node Standard §10.1, `node_firmware.*`). The node ID and the configuration live in the EEPROM,
+and an upgrade leaves them.
+
+- **The turntable holds still.** From the start of an upgrade until the reboot, or until it ends
+  without one, the turntable takes no new move and no other command, from LCC or the touch
+  screen; the console says so for each one. A move already under way finishes. A track's
+  occupancy, RailCom and the doors' states still reach the display (`NodeFirmware_hold()` in
+  `callbacks.cpp`).
+- **The image** is the `.bin` of a build of this sketch, for the same board in `ProjectConfig.h`
+  and the same breakout in `NodeConfig.h`, with Flash Size "4MB (Sketch: 2MB, FS: 2MB)". In the
+  Arduino IDE, Sketch > Export Compiled Binary writes it to the sketch's `build/` folder;
+  arduino-cli leaves it in its build folder.
+- **Checked before anything is flashed.** Every image carries an identity marker, for this
+  build:
+  `LCCFW1|Gamble|Turntable Controller|board=node-v3.0-parallel-tmc2209|chip=pico2|hw=3.0|sw=33.1|built=...`
+  (`board=node-v3.0-spi-tmc2209` for the SPI breakout). The image is refused, nothing is flashed,
+  and the node says why on the console and carries on as it was, when:
+  - it has no marker (another product, or a build from before the check), or its marker names
+    another product, board, breakout or chip. The versions may differ either way;
+  - it is a `.uf2` or an `.elf`;
+  - a write left a hole or an overlap (a resend of bytes already taken is fine);
+  - the session stopped: 30 s with no write ends it.
+- **Offered only with room.** The node offers the upgrade only when LittleFS mounts with room
+  for an image (this one's size plus a quarter). Otherwise it leaves the protocol out and says so
+  at boot.
+- **Which image runs.** The boot prints the marker and the CRC-32 of the running image, which
+  equals the CRC-32 of the `.bin` that was loaded. Console `f` shows both, with the upgrade's
+  state. To get a `.bin`'s CRC-32:
+
+  ```
+  py -c "import sys, zlib; print('%08x' % zlib.crc32(open(sys.argv[1], 'rb').read()))" LCC_RPiPico_Turntable.ino.bin
+  ```
 
 ---
 
@@ -208,11 +263,33 @@ Node configuration (track count, track positions, step count, home track, door c
 event IDs, etc.) is stored in external EEPROM and described by [`CDI.xml`](CDI.xml).
 Edit it with any LCC configuration tool (e.g. JMRI's PanelPro) over the LCC bus.
 
-`openlcb_user_config.c`'s compiled `_cdi_data[]` byte array must be kept in sync with
-`CDI.xml` by hand any time the XML changes — regenerate it with
-[`LCC_RPiPico_Common/cdi_to_c_array.py`](../LCC_RPiPico_Common/cdi_to_c_array.py)
-rather than hand-editing the array (see the Node Standard §7 for the exact splicing
-procedure).
+`CDI.xml` is the one source of the layout. Whenever it changes, regenerate both files made
+from it with [`LCC_RPiPico_Common/cdi_to_c_array.py`](../LCC_RPiPico_Common/cdi_to_c_array.py)
+(Node Standard §7):
+
+```
+py ../LCC_RPiPico_Common/cdi_to_c_array.py CDI.xml -o out.txt
+py ../LCC_RPiPico_Common/cdi_to_c_array.py CDI.xml --layout -o cdi_layout.h
+```
+
+- `_cdi_data[]` in `openlcb_user_config.c`, the CDI the node serves: splice the byte rows
+  from `out.txt` between `static const uint8_t _cdi_data[] = {` and `};`, keeping the lines
+  around them. Don't edit the array by hand.
+- `cdi_layout.h`, written whole: where each segment and element of the CDI starts.
+  `config_mem_helper.cpp` `static_assert`s `config_mem_t` against it, so a struct that no
+  longer matches the CDI does not compile. `Documentation/`'s generated files from 2026-01-30 are
+  kept as history only.
+
+The CDI's part of `config_mem_t` ends at 2162 (`CDI_SPACE_253_END`). After it the node keeps
+its own state, which no configuration tool sees: the event states, `Tracks[]` (worked out from
+the CDI's track positions at boot), `References[]` (the reference positions found by
+calibration), the lights, the current track and the bridge's orientation.
+
+A change to the layout bumps `EEPROM_VERSION` in `BoardSettings.h`, and the next boot writes the
+defaults over the configuration. A change that only appends settings at the end of the CDI can
+keep it instead: see `EEPROM_VERSION_APPENDED_FROM` and `EEPROM_APPENDED_ADDR` there (§7.1). The
+node's own state after the CDI's part still gets the defaults then, so find the reference
+positions again after such an upgrade.
 
 ---
 
@@ -231,6 +308,9 @@ plus this project's own:
 | `m` | Toggle config memory read/write logging |
 | `x` | Load application defaults |
 | `z` | Re-apply config values from NVM |
+| `f` | Firmware: this image's identity marker and CRC-32, and the upgrade's state |
+| `w` | Watchdog: its state, and the longest turn of each loop since the last `w` |
+| `W0` / `W1` | Stop `loop()` / `loop1()` on purpose, to test the watchdog: the board resets within 3 s |
 | `N` | Provision/re-provision node identity — two-step, confirm with `Y` |
 
 ---
@@ -243,6 +323,12 @@ The Pico runs two cores (Node Standard §8 dual-core contract):
   touch input, bridge animation (`updateBridgeAnimation()`), serial CLI
 - **Core 1** (`setup1()` / `loop1()`): real-time stepper control (homing, calibration,
   position checking) — never blocks on `delay()`, EEPROM I/O, or CAN traffic
+- **Watchdog** (`node_watchdog.*`, §8.1): `loop1()` feeds the chip's hardware watchdog, and
+  only while `loop()` is still turning. If either loop stops for 3 s
+  (`NODE_WATCHDOG_TIMEOUT_MS`), the board resets, and the next boot says which loop stopped.
+  Anything that stays in one turn for over a second calls `NodeWatchdog_feed()` as it goes, as
+  the EEPROM accesses in `config_mem_helper.cpp` do (the wipes, and the deferred write of the
+  state). The display's page redraws run in one turn: console `w` measures the longest.
 
 Key modules:
 
@@ -257,8 +343,12 @@ Key modules:
 | `DisplayDriver.h` / `.cpp` | Display abstraction (`TT_Display`) across TFT_eSPI and native RA8876 modes; layer compositing helpers |
 | `Turntable.cpp` | Stepper movement, homing, calibration, phase switching, LED |
 | `UserInterface.cpp` | TFT rendering, touch input, turntable diagram, bridge animation, track/door/fast-clock display |
-| `callbacks.cpp` | OpenLCB event handlers, 100ms timer, CAN Rx/Tx, OTA firmware — the only place consumers/producers are registered (Node Standard §10) |
-| `config_mem_helper.cpp` | EEPROM config storage, CDI memory map, track/step persistence |
+| `callbacks.cpp` | OpenLCB event handlers, 100ms timer, CAN Rx/Tx, the firmware upgrade's callbacks (passed to `node_firmware.*`) and the turntable's hold during one — the only place consumers/producers are registered (Node Standard §10) |
+| `node_firmware.h` / `.cpp` | Firmware upgrade over LCC: staging, the image checks, the identity marker, console `f` (§10.1) |
+| `node_watchdog.h` / `.cpp` | Hardware watchdog over both loops, console `w`/`W0`/`W1` (§8.1) |
+| `config_mem_helper.cpp` | EEPROM config storage, track/step persistence; `config_mem_t` checked against `cdi_layout.h`; appended settings (§7.1) |
+| `cdi_layout.h` | Generated from `CDI.xml` (`cdi_to_c_array.py --layout`): where each CDI segment and element starts |
+| `StandardVersion.h` | The Node Standard revision this node follows (33), the first part of the SNIP software version |
 | `NodeIdentity.h` / `.cpp` | Protected-NVM node identity block (Node Standard §7.1) |
 | `TTvariables.h` | Shared type definitions (`TrackAddress`, `LightAddress`, `npStrings`, `HotBox`) |
 
