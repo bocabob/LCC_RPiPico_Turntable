@@ -178,6 +178,21 @@
 // Define current version of EEPROM configuration
 #define EEPROM_VERSION 8
 
+// The version before this one, when this one only appended settings at the end of CDI.xml and moved
+// nothing: a chip at that version keeps its configuration, and only the bytes from EEPROM_APPENDED_ADDR
+// on get their defaults (_check_for_nvm_initialization() in the .ino): the appended settings, and what
+// config_mem_t keeps after the CDI's part (the event states, Tracks[], References[], Lights[], the
+// current track and the bridge's orientation). Tracks[] is worked out again from the CDI at boot, but
+// References[] (the reference positions found by calibration) is not: after such an upgrade, find the
+// reference positions again, or the corrections compare against zeros.
+// Any other version change still writes every default. Set both with the change that appends
+// (EEPROM_APPENDED_ADDR: offsetof(config_mem_t, the first appended setting), which is the CDI address
+// where it starts); remove both with the next change that moves anything.
+// (LCC_RPiPico_Common/node_backport_plan.md Phase 4, from LCC_RPiPico_Booster by way of PixelLights.)
+// For example, a setting appended after the lights, with EEPROM_VERSION 8 -> 9:
+// #define EEPROM_VERSION_APPENDED_FROM 8
+// #define EEPROM_APPENDED_ADDR         2162   // the CDI's part ends at 2162 (CDI.xml: 128 + 2034)
+
 //  Enable debug outputs if required during troubleshooting.
 #define NODE_DEBUG true  // uncomment for debug
 #define TT_DEBUG true  // uncomment for debug
