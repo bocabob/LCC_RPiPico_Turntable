@@ -76,6 +76,9 @@ extern "C"
 
     extern bool Callbacks_toggle_log_messages(void);
 
+    // True from a firmware upgrade's Freeze until it ends: the turntable takes no new command (callbacks.cpp).
+    extern bool Callbacks_firmware_hold(void);
+
     extern bool Callbacks_on_login_complete(openlcb_node_t *openlcb_node);
 
     extern void Callbacks_on_broadcast_time_time_changed(broadcast_clock_t *clock);

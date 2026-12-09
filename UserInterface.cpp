@@ -147,6 +147,19 @@ extern void runStepper();
 
 // ===== Process Consumer-eventIDs =====
 void TurntableCallback(uint16_t callin) {
+  // A firmware upgrade holds the turntable (NodeFirmware_hold(), callbacks.cpp): no new move and no other
+  // command until it ends. A track's occupancy still reaches the display.
+  if (Callbacks_firmware_hold()) {
+    bool occupancy = callin >= NUM_TABLE_EVENTS
+                     && callin < NUM_TABLE_EVENTS + ConfigMemHelper_config_data.attributes.TrackCount * 3
+                     && (callin - NUM_TABLE_EVENTS) % 3 == 2;
+    if (!occupancy) {
+      Serial.print("Firmware upgrade under way: consumer event ");
+      Serial.print(callin);
+      Serial.println(" not acted on");
+      return;
+    }
+  }
   dP("\nEventid callback: index="); dP((uint16_t)callin); 
   uint16_t index;
   uint8_t current;
@@ -1341,7 +1354,11 @@ void touchIO()
           Serial.println(activeScreen);
         #endif
 
-        touchCommand(boxCode);
+        if (Callbacks_firmware_hold()) {   // a firmware upgrade holds the turntable (callbacks.cpp)
+          Serial.println("Firmware upgrade under way: the touch is not acted on");
+        } else {
+          touchCommand(boxCode);
+        }
       }
     }  
   }

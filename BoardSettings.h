@@ -63,6 +63,18 @@
   #define BOARD_HARDWARE_VERSION_STR "3.0"
 #endif
 
+// The board in the firmware image's identity marker (node_firmware.cpp, Node Standard §10.1). On the v3.0
+// Node board it names the breakout too: an image built for the other breakout drives the wrong display, so
+// it is refused (LCC_RPiPico_Common/node_backport_plan.md Phase 2). Here, because NodeConfig.h (above) has
+// named the breakout by now in every file that includes this one; openlcb_user_config.h is read too early.
+#if defined(TURNTABLE_BREAKOUT_SPI_TMC2209)
+  #define NODE_FIRMWARE_BOARD "node-v" BOARD_HARDWARE_VERSION_STR "-spi-tmc2209"
+#elif defined(TURNTABLE_BREAKOUT_PARALLEL_TMC2209)
+  #define NODE_FIRMWARE_BOARD "node-v" BOARD_HARDWARE_VERSION_STR "-parallel-tmc2209"
+#else
+  #define NODE_FIRMWARE_BOARD "stepper-v" BOARD_HARDWARE_VERSION_STR
+#endif
+
 // --------------------------------------------
 //  Display config headers — included HERE (sketch root) so that relative paths
 //  like "display_configs/..." resolve correctly regardless of which board header
