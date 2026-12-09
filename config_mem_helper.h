@@ -20,24 +20,22 @@
 
 // Memory space 253, origin 0x00
 #define CONFIG_START_ADDR 0x00
-// Memory space 253, origin 0x00
-#define NODE_ADDR 0x00
-// Memory space 253, origin 0x7D (125)
-#define RESET_CONTROL_ADDR 0x7D
-// Memory space 253, origin 0x7E (126)
-#define ATTRIBUTES_ADDR 0x7E
+// Each segment's address is in cdi_layout.h, generated from CDI.xml, and config_mem_helper.cpp checks this
+// struct against it. (The addresses generated here before, 2026-12-08, were 2 bytes short of CDI.xml from
+// the Reset Control on: RESET_CONTROL_ADDR 0x7D, ATTRIBUTES_ADDR 0x7E, against the CDI's 127 and 128.
+// Documentation/'s config_mem_map.h and config_mem_reset.c, from 2026-01-30, are kept as history only.)
 
 typedef struct{
-  // Memory space 253, origin NODE_ADDR
+  // Memory space 253, origin CDI_NODE_ADDR (cdi_layout.h)
   struct {           
     char node_name[63];
     char node_description[64];
   } nodeid;
-   // Memory space 253, origin RESET_CONTROL_ADDR
+   // Memory space 253, origin CDI_RESET_CONTROL_ADDR
   struct {                             
     uint8_t flag;
   } reset_control;
-  // Memory space 253, origin ATTRIBUTES_ADDR
+  // Memory space 253, origin CDI_PARAMETERS_ADDR (CDI.xml's "Parameters" segment)
   struct {    
 // Track parameters
     uint8_t TrackCount;    // int8 Number of Tracks off turntable
