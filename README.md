@@ -154,10 +154,12 @@ an unprovisioned board it falls back to a legacy default and prints a warning:
 #define NODE_ID_DEFAULT 0x050101019419   // fallback only — provision a real ID below
 ```
 
-Provision (or re-provision) a node over serial, two-step with confirmation:
+Provision (or re-provision) a node over serial, two-step with confirmation. Type the ID's 12 hex
+digits as JMRI shows them, with dots, or together (`N050101019419`); colons, dashes or spaces
+between them work too. Check the ID in the reply before you type `Y`:
 
 ```
-N050101019419        → node replies "Confirm with 'Y' to write 05:01:01:01:94:19"
+N05.01.01.01.94.19   → node replies "Confirm with 'Y' to write node ID 05.01.01.01.94.19"
 Y                    → node writes the identity block and reboots
 ```
 
@@ -311,7 +313,7 @@ plus this project's own:
 | `f` | Firmware: this image's identity marker and CRC-32, and the upgrade's state |
 | `w` | Watchdog: its state, and the longest turn of each loop since the last `w` |
 | `W0` / `W1` | Stop `loop()` / `loop1()` on purpose, to test the watchdog: the board resets within 3 s |
-| `N` | Provision/re-provision node identity — two-step, confirm with `Y` |
+| `N` | Provision/re-provision node identity: `N` and 12 hex digits, with or without dots — two-step, confirm with `Y` |
 
 ---
 
