@@ -1,5 +1,5 @@
 /** \copyright
- * Copyright (c) 2025, Jim Kueneman
+ * Copyright (c) 2025, Bob Gamble
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -27,7 +27,7 @@
  * \file callbacks.cpp
  *
  *
- * @author Jim Kueneman
+ * @author Bob Gamble
  * @date 31 Dec 2025
  */
 

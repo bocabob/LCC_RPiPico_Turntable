@@ -1,5 +1,5 @@
 /** \copyright
- * Copyright (c) 2025, Bob Gamble and Jim Kueneman
+ * Copyright (c) 2025, Bob Gamble
  * All rights reserved.
  *
  * Redistribution and use in source and binary forms, with or without
@@ -29,7 +29,7 @@
  * This sketch creates an OpenLcb Turntable controller node running on a
  * Raspberry Pi Pico 2 with an MCP2518 hardware CAN controller.
  *
- * @author Bob Gamble and Jim Kueneman
+ * @author Bob Gamble
  * @date 23 Feb 2025
  */
 /*
